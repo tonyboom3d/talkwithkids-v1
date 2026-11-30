@@ -56,8 +56,8 @@ export default function CustomProductDialog({ open, onClose, onConfirm }) {
     }
 
     const priceNum = Number(form.price);
-    if (!Number.isFinite(priceNum) || priceNum <= 0) {
-      showError("יש למלא מחיר מוצר גדול מ-0");
+    if (String(form.price).trim() === "" || !Number.isFinite(priceNum) || priceNum < 0) {
+      showError("יש למלא מחיר מוצר (0 = חינם)");
       return;
     }
 

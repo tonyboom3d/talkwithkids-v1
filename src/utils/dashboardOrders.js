@@ -162,6 +162,38 @@ export function isZeroUnpaidOrder(order) {
   return Number(order?.totalAmount ?? 0) <= 0.009;
 }
 
+/**
+ * סכומי שורה לטבלה.
+ * price = אחרי הנחה כשיש הנחה, אחרת מחיר מלא. paid = שולם. remaining = יתרה.
+ * null = אין סכומים (בוטל/שגיאה).
+ */
+export function resolveOrderAmounts(order) {
+  const status = order?.displayStatus;
+  if (status === "cancelled" || status === "error") return null;
+
+  const full = Math.max(0, Number(order?.subtotalAmount ?? order?.totalPrice) || 0);
+  const coupon = order?.couponDetails;
+  const paymentOnlyCoupon = coupon?.source === "partial_paid" || coupon?.source === "deposit_prepaid";
+  const afterCoupon = computeDisplayTotalAfterCoupon(full, paymentOnlyCoupon ? null : coupon);
+  const price = afterCoupon + 0.009 < full ? afterCoupon : full;
+  const isAuto = coupon?.source === "auto_paid";
+  const fullyPaid = isPaidDisplayStatus(status) && status !== "paid_partial";
+
+  let paid = 0;
+  if (status === "paid_partial") paid = Number(order.partialPaidAmount) || 0;
+  else if (fullyPaid) {
+    paid = Number(order.collectedAmount) > 0 ? Number(order.collectedAmount) : price;
+  } else if (status === "awaiting_deposit" || status === "deposit_paid") paid = Number(order.depositPaidAmount) || 0;
+  else if (isAuto) paid = Number(order.partialPaidAmount) || 0;
+  paid = Math.max(0, paid);
+  if (full > 0) paid = Math.min(full, paid);
+
+  const remaining = fullyPaid || (isAuto && !["awaiting_deposit", "deposit_paid"].includes(status))
+    ? 0
+    : Math.max(0, price - paid);
+  return { total: price, price, paid, remaining };
+}
+
 /** הזמנת מקדמה שניתן להשלים לה תשלום ידנית (בהמתנה למקדמה / שולמה חלקית לאחר מקדמה) */
 export function isDepositPayableStatus(order) {
   return (order?.displayStatus === "awaiting_deposit" || order?.displayStatus === "deposit_paid")

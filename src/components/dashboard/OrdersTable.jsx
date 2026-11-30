@@ -50,6 +50,7 @@ import {
   isPaidDisplayStatus,
   isZeroUnpaidOrder,
   resolveRemainingBalance,
+  resolveOrderAmounts,
   resolveCompletePaymentDefault,
   canCompletePayment as isCompletablePaymentStatus,
   ROW_TONE_CLASSNAMES,
@@ -520,41 +521,32 @@ export default function OrdersTable({
     return date ? `חשבונית מס׳ ${number} — ${date}` : `חשבונית מס׳ ${number}`;
   };
 
-  const resolveActualPaidAmount = (order) => {
-    if (!isPaidDisplayStatus(order.displayStatus)) return 0;
-    if (order.displayStatus === "paid_partial") return Math.max(0, Number(order.partialPaidAmount || 0));
-    if (Number(order.collectedAmount) > 0) return Number(order.collectedAmount);
-    if (order.couponDetails?.source === "auto_paid" && Number(order.partialPaidAmount) > 0) {
-      return Math.max(0, Number(order.partialPaidAmount || 0));
-    }
-    const fullyPaidAmount = order.couponDetails?.source === "auto_paid"
-      ? Number(order.subtotalAmount ?? 0)
-      : Number(order.totalAmount ?? 0);
-    return Math.max(0, fullyPaidAmount);
+  const renderAmountCell = (amounts) => {
+    if (!amounts) return <span className="text-xs text-slate-400 whitespace-nowrap">—</span>;
+    const paidClass = amounts.paid > 0.009 ? "font-semibold text-emerald-700" : "text-slate-400";
+    return (
+      <div className="leading-tight">
+        <div className="text-xs font-semibold text-slate-800 tabular-nums">
+          ₪{amounts.price.toLocaleString("he-IL")}
+        </div>
+        <div className={`text-[10px] tabular-nums ${paidClass}`}>
+          ₪{amounts.paid.toLocaleString("he-IL")}
+        </div>
+      </div>
+    );
   };
 
-  const renderRemainingAmountCell = (order) => {
-    const cancelledOrError = order.displayStatus === "cancelled" || order.displayStatus === "error";
-    if (cancelledOrError) {
-      return <span className="text-xs text-slate-400 whitespace-nowrap">—</span>;
-    }
-
-    let remainingAmount = 0;
-    if (order.displayStatus === "paid_partial") {
-      remainingAmount = Math.max(0, Number(order.remainingPaymentAmount ?? 0));
-    } else if (isPaidDisplayStatus(order.displayStatus)) {
-      remainingAmount = 0;
-    } else {
-      remainingAmount = Math.max(0, Number(order.totalAmount ?? 0));
-    }
-
+  const renderRemainingAmountCell = (order, amounts) => {
+    if (!amounts) return <span className="text-xs text-slate-400 whitespace-nowrap">—</span>;
     if (isZeroUnpaidOrder(order)) {
       return <span className="text-xs font-semibold whitespace-nowrap text-violet-700">להשלמת פרטים</span>;
     }
-
+    if (amounts.remaining <= 0.009) {
+      return <span className="text-xs text-slate-400 whitespace-nowrap">₪0</span>;
+    }
     return (
-      <span className="text-sm font-semibold whitespace-nowrap text-[#C2410B]">
-        ₪{remainingAmount.toLocaleString("he-IL")}
+      <span className="text-xs font-semibold whitespace-nowrap tabular-nums text-[#C2410B]">
+        ₪{amounts.remaining.toLocaleString("he-IL")}
       </span>
     );
   };
@@ -640,10 +632,7 @@ export default function OrdersTable({
                   <TableHead className="text-right text-xs font-medium text-slate-500 px-2" />
                   <TableHead className="text-right text-xs font-medium text-slate-500 px-2">תאריך</TableHead>
                   <TableHead className="bg-slate-50 text-right text-xs font-medium text-slate-500 px-2">שם לקוח</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-slate-500 px-2">
-                    <span className="md:hidden">סכום</span>
-                    <span className="hidden md:inline">סה"כ</span>
-                  </TableHead>
+                  <TableHead className="text-right text-xs font-medium text-slate-500 px-2">סכום</TableHead>
                   {!isMobile && <TableHead className="text-right text-xs font-medium text-slate-500 px-2">יתרה</TableHead>}
                   {!isMobile && showProfitColumn && (
                     <TableHead className="text-right text-xs font-medium text-slate-500 px-2">רווח</TableHead>
@@ -664,6 +653,7 @@ export default function OrdersTable({
                   const isBusy = busyAction.rowId === order.rowId;
                   const isCancelled = order.displayStatus === "cancelled";
                   const isError = order.displayStatus === "error";
+                  const amounts = resolveOrderAmounts(order);
                   const latestTimelineEvent = order.timeline.length > 0
                     ? order.timeline[order.timeline.length - 1]
                     : null;
@@ -733,24 +723,11 @@ export default function OrdersTable({
                           <span className="hidden truncate md:block">{order.customerName || "—"}</span>
                         </TableCell>
                         <TableCell className="overflow-hidden text-right whitespace-nowrap px-1 py-2">
-                          <div className="font-semibold text-slate-800 tabular-nums text-xs">
-                            ₪{order.totalAmount.toLocaleString("he-IL")}
-                          </div>
-                          {isPaidDisplayStatus(order.displayStatus) && (() => { 
-                            const actualPaid = resolveActualPaidAmount(order);
-                            const total = Math.max(0, Number(order.totalAmount ?? 0));
-                            if (!Number.isFinite(actualPaid) || actualPaid <= 0) return null;
-                            if (Math.round(actualPaid) === Math.round(total)) return null;
-                            return (
-                              <div className="text-[10px] font-semibold text-emerald-900 tabular-nums">
-                                ₪{actualPaid.toLocaleString("he-IL")}
-                              </div>
-                            );
-                          })()}
+                          {renderAmountCell(amounts)}
                         </TableCell>
                         {!isMobile && (
                           <TableCell className="text-right whitespace-nowrap px-1 py-2">
-                            {renderRemainingAmountCell(order)}
+                            {renderRemainingAmountCell(order, amounts)}
                           </TableCell>
                         )}
                         {!isMobile && showProfitColumn && (
