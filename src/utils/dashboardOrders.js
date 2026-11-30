@@ -167,19 +167,42 @@ export function isZeroUnpaidOrder(order) {
  * price = אחרי הנחה כשיש הנחה, אחרת מחיר מלא. paid = שולם. remaining = יתרה.
  * null = אין סכומים (בוטל/שגיאה).
  */
+function catalogAmount(order, coupon) {
+  const stored = Math.max(
+    0,
+    Number(order?.subtotalAmount) || 0,
+    Number(order?.totalPrice) || 0,
+    Number(coupon?.subtotal) || 0,
+  );
+  if (stored > 0) return stored;
+  const products = Array.isArray(order?.products) ? order.products : [];
+  return products.reduce((sum, product) => {
+    const unit = Math.max(0, Number(product?.unitPrice ?? product?.price) || 0);
+    const qty = Math.max(1, Number(product?.quantity) || 1);
+    return sum + unit * qty;
+  }, 0);
+}
+
 export function resolveOrderAmounts(order) {
   const status = order?.displayStatus;
   if (status === "cancelled" || status === "error") return null;
 
-  const full = Math.max(0, Number(order?.subtotalAmount ?? order?.totalPrice) || 0);
   const coupon = order?.couponDetails;
   const isAuto = coupon?.source === "auto_paid";
-  const paymentOnlyCoupon = isAuto || coupon?.source === "partial_paid" || coupon?.source === "deposit_prepaid" || coupon?.source === "deposit_due" || coupon?.source === "deposit_paid";
-  const afterCoupon = computeDisplayTotalAfterCoupon(full, paymentOnlyCoupon ? null : coupon);
-  const actualPaid = Number(coupon?.actualPaidAmount);
-  const price = isAuto && Number.isFinite(actualPaid) && actualPaid > 0
-    ? actualPaid
-    : (afterCoupon + 0.009 < full ? afterCoupon : full);
+  const technicalCoupon = !coupon || ["auto_paid", "partial_paid", "deposit_prepaid", "deposit_due", "deposit_paid"].includes(coupon.source);
+  const catalog = catalogAmount(order, coupon);
+  const afterCoupon = computeDisplayTotalAfterCoupon(catalog, technicalCoupon ? null : coupon);
+  const recordedPaid = Math.max(
+    0,
+    Number(coupon?.actualPaidAmount) || 0,
+    Number(coupon?.paidAmount) || 0,
+    Number(order?.partialPaidAmount) || 0,
+    Number(order?.collectedAmount) || 0,
+    Number(order?.depositPaidAmount) || 0,
+  );
+  let price = !technicalCoupon && afterCoupon + 0.009 < catalog ? afterCoupon : catalog;
+  if (isAuto && Number(coupon?.actualPaidAmount) > 0) price = Number(coupon.actualPaidAmount);
+  if (price <= 0.009 && recordedPaid > 0.009) price = recordedPaid;
   const fullyPaid = isPaidDisplayStatus(status) && status !== "paid_partial";
 
   let paid = 0;
@@ -187,9 +210,10 @@ export function resolveOrderAmounts(order) {
   else if (fullyPaid) {
     paid = Number(order.collectedAmount) > 0 ? Number(order.collectedAmount) : price;
   } else if (status === "awaiting_deposit" || status === "deposit_paid") paid = Number(order.depositPaidAmount) || 0;
-  else if (isAuto) paid = Number(order.partialPaidAmount) || 0;
+  else if (isAuto) paid = Number(order.partialPaidAmount) || Number(coupon?.actualPaidAmount) || 0;
   paid = Math.max(0, paid);
-  if (full > 0) paid = Math.min(full, paid);
+  const paidCap = Math.max(catalog, price);
+  if (paidCap > 0) paid = Math.min(paidCap, paid);
 
   const remaining = fullyPaid || (isAuto && !["awaiting_deposit", "deposit_paid"].includes(status))
     ? 0
