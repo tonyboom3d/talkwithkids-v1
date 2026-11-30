@@ -173,10 +173,13 @@ export function resolveOrderAmounts(order) {
 
   const full = Math.max(0, Number(order?.subtotalAmount ?? order?.totalPrice) || 0);
   const coupon = order?.couponDetails;
-  const paymentOnlyCoupon = coupon?.source === "partial_paid" || coupon?.source === "deposit_prepaid";
-  const afterCoupon = computeDisplayTotalAfterCoupon(full, paymentOnlyCoupon ? null : coupon);
-  const price = afterCoupon + 0.009 < full ? afterCoupon : full;
   const isAuto = coupon?.source === "auto_paid";
+  const paymentOnlyCoupon = isAuto || coupon?.source === "partial_paid" || coupon?.source === "deposit_prepaid" || coupon?.source === "deposit_due" || coupon?.source === "deposit_paid";
+  const afterCoupon = computeDisplayTotalAfterCoupon(full, paymentOnlyCoupon ? null : coupon);
+  const actualPaid = Number(coupon?.actualPaidAmount);
+  const price = isAuto && Number.isFinite(actualPaid) && actualPaid > 0
+    ? actualPaid
+    : (afterCoupon + 0.009 < full ? afterCoupon : full);
   const fullyPaid = isPaidDisplayStatus(status) && status !== "paid_partial";
 
   let paid = 0;
