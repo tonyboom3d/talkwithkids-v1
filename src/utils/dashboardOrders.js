@@ -183,6 +183,14 @@ function catalogAmount(order, coupon) {
   }, 0);
 }
 
+/** סכום "שולם מראש" שנרשם באירוע היצירה (הזמנות ישנות שבהן המקדמה לא נשמרה כשדה) */
+function resolveTimelinePrepaid(order) {
+  const events = Array.isArray(order?.timeline) ? order.timeline : [];
+  const created = events.find((event) => (event.action || event.type) === "created");
+  const match = String(created?.detail || "").match(/שולם מראש\s*₪\s*([\d,.]+)/);
+  return match ? Number(match[1].replace(/,/g, "")) || 0 : 0;
+}
+
 export function resolveOrderAmounts(order) {
   const status = order?.displayStatus;
   if (status === "cancelled" || status === "error") return null;
@@ -205,12 +213,23 @@ export function resolveOrderAmounts(order) {
   if (price <= 0.009 && recordedPaid > 0.009) price = recordedPaid;
   const fullyPaid = isPaidDisplayStatus(status) && status !== "paid_partial";
 
+  let combinedPrepaid = false;
+  if (isAuto) {
+    const actual = Number(coupon?.actualPaidAmount) || 0;
+    const prepaid = resolveTimelinePrepaid(order);
+    if (prepaid > 0.009 && actual > 0.009 && actual < catalog - 0.009 && prepaid + actual <= catalog + 0.01) {
+      price = prepaid + actual;
+      combinedPrepaid = true;
+    }
+  }
+
   let paid = 0;
   if (status === "paid_partial") paid = Number(order.partialPaidAmount) || 0;
   else if (fullyPaid) {
     paid = Number(order.collectedAmount) > 0 ? Number(order.collectedAmount) : price;
   } else if (status === "awaiting_deposit" || status === "deposit_paid") paid = Number(order.depositPaidAmount) || 0;
   else if (isAuto) paid = Number(order.partialPaidAmount) || Number(coupon?.actualPaidAmount) || 0;
+  if (combinedPrepaid) paid = price;
   paid = Math.max(0, paid);
   const paidCap = Math.max(catalog, price);
   if (paidCap > 0) paid = Math.min(paidCap, paid);
