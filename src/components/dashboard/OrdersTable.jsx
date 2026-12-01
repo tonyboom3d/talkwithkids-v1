@@ -36,13 +36,14 @@ import {
   MessageSquarePlus,
   MoreHorizontal,
   Package,
+  Loader2,
   RefreshCw,
   Search,
   Smartphone,
   UserRound,
   Workflow,
 } from "lucide-react";
-import { TableSkeleton } from "./LoadingSkeleton";
+import { LoadingSpinner, TableSkeleton } from "./LoadingSkeleton";
 import { useScrollToTopOnOpen } from "@/hooks/useScrollToTopOnOpen";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -149,6 +150,9 @@ export default function OrdersTable({
   onLoadOlderOrders,
   isLoadingOlder = false,
   olderExhausted = false,
+  onSearchQueryChange,
+  isSearchingOrders = false,
+  searchCapped = false,
 }) {
   const isMobile = useIsMobile();
   const minDueDate = resolveMinDueDate();
@@ -234,6 +238,7 @@ export default function OrdersTable({
   const handleSearch = (value) => {
     setSearch(value);
     setPage(1);
+    onSearchQueryChange?.(value);
   };
 
   const handleCopyLink = async (order) => {
@@ -589,23 +594,34 @@ export default function OrdersTable({
             </Button>
           )}
           <Badge variant="outline" className="text-slate-500 border-slate-200 text-xs shrink-0">
-            {filtered.length} הזמנות
+            {isSearchingOrders ? "מחפש..." : `${filtered.length} הזמנות`}
           </Badge>
-          <div className="relative w-full md:max-w-sm">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              placeholder="חיפוש לפי שם, טלפון, מס׳ הזמנה..."
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="pr-9 h-9 text-sm border-slate-200 text-right w-full"
-              dir="rtl"
-            />
+          <div className="w-full md:max-w-sm">
+            <div className="relative">
+              {isSearchingOrders ? (
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-slate-400" />
+              ) : (
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              )}
+              <Input
+                placeholder="חיפוש לפי שם, טלפון, מס׳ הזמנה..."
+                value={search}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="pr-9 h-9 text-sm border-slate-200 text-right w-full"
+                dir="rtl"
+              />
+            </div>
+            {search.trim().length === 1 && (
+              <p className="mt-1 text-right text-[11px] text-slate-400">עוד תו אחד לחיפוש גם בהזמנות ישנות</p>
+            )}
           </div>
         </div>
       </div>
 
       {isLoading ? (
         <TableSkeleton rows={5} />
+      ) : isSearchingOrders ? (
+        <LoadingSpinner text="מחפש בכל ההזמנות, כולל ישנות..." />
       ) : filtered.length === 0 ? (
         <div className="p-12 text-center">
           <CreditCard className="w-10 h-10 mx-auto mb-3 text-slate-200" />
@@ -1128,7 +1144,10 @@ export default function OrdersTable({
                 עבור
               </Button>
             </form>
-            {onLoadOlderOrders && page === totalPages && (
+            {searchCapped && search.trim() && (
+              <p className="text-[11px] text-slate-400">מוצגות 300 ההזמנות החדשות ביותר שתואמות לחיפוש</p>
+            )}
+            {onLoadOlderOrders && !search.trim() && page === totalPages && (
               <Button
                 type="button"
                 variant="outline"

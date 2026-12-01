@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,25 @@ import { DEMO_ORDERS } from "../components/dashboard/DemoDataProvider";
 import { isDepositModuleEnabled } from "@/utils/featureFlags";
 import { PAYMENT_METHOD_OPTIONS, SKIP_AUTO_INVOICE_PAYMENT_METHODS } from "@/utils/paymentMethods";
 import { isDueDateToday, isDueDateTodayOrFuture, resolveMinDueDate } from "@/utils/israelDate";
+
+function orderTimestamp(order) {
+  const time = new Date(order?._createdDate || order?.date || 0).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+function mergeOrdersById(primary = [], extra = []) {
+  const seen = new Set();
+  const merged = [];
+  for (const order of [...primary, ...extra]) {
+    const id = order?._id || order?.id;
+    const key = id || `${order?.customerName || ""}|${order?._createdDate || ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(order);
+  }
+  merged.sort((a, b) => orderTimestamp(b) - orderTimestamp(a));
+  return merged;
+}
 
 const DASHBOARD_ORDERS_REFRESH_KEY = "twk_dashboard_orders_last_refresh";
 const EXCLUSIVE_PRODUCT_ID = "6d11d520-c010-552f-a976-b898ce21feda";
@@ -135,6 +154,13 @@ export default function Dashboard() {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [olderCursor, setOlderCursor] = useState(null);
   const [olderExhausted, setOlderExhausted] = useState(false);
+  const [orderSearch, setOrderSearch] = useState("");
+  const [searchHits, setSearchHits] = useState(null);
+  const [searchCapped, setSearchCapped] = useState(false);
+  const [isSearchingOrders, setIsSearchingOrders] = useState(false);
+  const olderCursorRef = useRef(null);
+  const olderExhaustedRef = useRef(false);
+  const olderLoadLockRef = useRef(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState(() => readSessionRefresh(DASHBOARD_ORDERS_REFRESH_KEY));
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [paymentTag, setPaymentTag] = useState("");
@@ -190,6 +216,11 @@ export default function Dashboard() {
     () => filterOrdersByCreatorSelection(dateFilteredOrders),
     [dateFilteredOrders, filterOrdersByCreatorSelection]
   );
+  const ordersForTable = useMemo(() => {
+    if (!searchHits) return visibleOrders;
+    const merged = mergeOrdersById(orders, searchHits);
+    return filterOrdersByCreatorSelection(filterOrdersByDateRange(merged, dateRange));
+  }, [searchHits, visibleOrders, orders, dateRange, filterOrdersByCreatorSelection]);
   const selectedProductsTotal = useMemo(
     () => selectedProducts.reduce((sum, product) => {
       const price = Number.isFinite(Number(product.price)) ? Number(product.price) : 0;
@@ -266,6 +297,8 @@ export default function Dashboard() {
     try {
       const result = await request('GET_ORDERS');
       setOrders(result.orders || []);
+      olderCursorRef.current = null;
+      olderExhaustedRef.current = false;
       setOlderCursor(null);
       setOlderExhausted(false);
       const nowIso = new Date().toISOString();
@@ -280,7 +313,8 @@ export default function Dashboard() {
   }, [isDemo, request]);
 
   const loadOlderOrders = useCallback(async () => {
-    if (isDemo || isLoadingOlder || olderExhausted) return;
+    if (isDemo || isLoadingOlder || olderExhausted || olderLoadLockRef.current) return;
+    olderLoadLockRef.current = true;
     setIsLoadingOlder(true);
     try {
       const result = await request("GET_OLDER_ORDERS", { beforeDate: olderCursor || null });
@@ -289,15 +323,110 @@ export default function Dashboard() {
         const seen = new Set(prev.map((order) => order._id || order.id));
         return prev.concat(incoming.filter((order) => !seen.has(order._id || order.id)));
       });
-      if (result?.oldestDate) setOlderCursor(result.oldestDate);
-      if (!incoming.length || !result?.hasMore) setOlderExhausted(true);
+      if (result?.oldestDate) {
+        olderCursorRef.current = result.oldestDate;
+        setOlderCursor(result.oldestDate);
+      }
+      if (!incoming.length || !result?.hasMore) {
+        olderExhaustedRef.current = true;
+        setOlderExhausted(true);
+      }
     } catch (err) {
       console.error("[UI] Failed to load older orders:", err);
       toast.error("שגיאה בטעינת הזמנות ישנות");
     } finally {
+      olderLoadLockRef.current = false;
       setIsLoadingOlder(false);
     }
   }, [isDemo, isLoadingOlder, olderExhausted, olderCursor, request]);
+
+  const loadRemainingOlderOrders = useCallback(async () => {
+    if (isDemo || olderExhaustedRef.current || olderLoadLockRef.current) return;
+    olderLoadLockRef.current = true;
+    setIsLoadingOlder(true);
+    const seenCursors = new Set();
+    try {
+      let guard = 0;
+      while (guard < 40 && !olderExhaustedRef.current) {
+        const cursor = olderCursorRef.current || null;
+        const cursorKey = cursor ? String(cursor) : "__start__";
+        if (seenCursors.has(cursorKey)) break;
+        seenCursors.add(cursorKey);
+        const result = await request("GET_OLDER_ORDERS", { beforeDate: cursor });
+        const incoming = result?.orders || [];
+        setOrders((prev) => {
+          const seen = new Set(prev.map((order) => order._id || order.id));
+          const next = incoming.filter((order) => !seen.has(order._id || order.id));
+          return next.length ? prev.concat(next) : prev;
+        });
+        const oldest = result?.oldestDate || null;
+        const sameCursor = oldest && cursor && String(oldest) === String(cursor);
+        if (!incoming.length || !result?.hasMore || sameCursor) {
+          olderExhaustedRef.current = true;
+          setOlderExhausted(true);
+          break;
+        }
+        olderCursorRef.current = oldest;
+        setOlderCursor(oldest);
+        guard += 1;
+      }
+    } finally {
+      olderLoadLockRef.current = false;
+      setIsLoadingOlder(false);
+    }
+  }, [isDemo, request]);
+
+  const handleOrderSearchChange = useCallback((value) => {
+    setOrderSearch(value);
+    const query = String(value || "").trim();
+    if (query.length < 2 || isDemo) {
+      setIsSearchingOrders(false);
+      setSearchHits(null);
+      setSearchCapped(false);
+      return;
+    }
+    setIsSearchingOrders(true);
+    setSearchHits(null);
+    setSearchCapped(false);
+  }, [isDemo]);
+
+  useEffect(() => {
+    const query = orderSearch.trim();
+    if (query.length < 2 || isDemo) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request("SEARCH_ORDERS", { query }, 60000);
+        if (cancelled) return;
+        setSearchHits(result?.orders || []);
+        setSearchCapped(!!result?.capped);
+      } catch (err) {
+        if (cancelled) return;
+        if (err?.code === "UNKNOWN_ACTION") {
+          try {
+            await loadRemainingOlderOrders();
+          } catch (fallbackErr) {
+            console.error("[UI] older-order search failed:", fallbackErr);
+            toast.error("שגיאה בחיפוש הזמנות ישנות");
+          }
+        } else {
+          console.error("[UI] order search failed:", err);
+          const timedOut = err?.code === "TIMEOUT";
+          toast.error(timedOut ? "החיפוש לקח יותר מדי זמן. נסו שוב." : (err?.message || "שגיאה בחיפוש הזמנות"));
+        }
+        if (!cancelled) {
+          setSearchHits(null);
+          setSearchCapped(false);
+        }
+      } finally {
+        if (!cancelled) setIsSearchingOrders(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [orderSearch, isDemo, request, loadRemainingOlderOrders]);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
 
@@ -1681,8 +1810,11 @@ export default function Dashboard() {
         </div>
 
         <OrdersTable
-          orders={visibleOrders}
+          orders={ordersForTable}
           isLoading={isLoadingOrders}
+          onSearchQueryChange={handleOrderSearchChange}
+          isSearchingOrders={isSearchingOrders}
+          searchCapped={searchCapped}
           onRefresh={loadOrders}
           lastRefreshedAt={lastRefreshedAt}
           onCopyToClipboard={handleCopyToClipboard}
