@@ -920,7 +920,7 @@ export default function Dashboard() {
       return { success: true };
     }
     try {
-      const result = await request("APPLY_POST_PAYMENT_CHOICES", { recordId, ...choices });
+      const result = await request("APPLY_POST_PAYMENT_CHOICES", { recordId, ...choices }, 90000);
       loadOrders();
       return result;
     } catch (err) {

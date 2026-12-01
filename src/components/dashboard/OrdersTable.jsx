@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import moment from "moment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -182,6 +183,7 @@ export default function OrdersTable({
   const [postPayShip, setPostPayShip] = useState(true);
   const [postPayProgram, setPostPayProgram] = useState(true);
   const [isSavingPostPay, setIsSavingPostPay] = useState(false);
+  const [postPayError, setPostPayError] = useState("");
 
   const normalizedOrders = useMemo(
     () => (orders || []).map((order) => normalizeOrder(order, { commissionRate })),
@@ -338,6 +340,7 @@ export default function OrdersTable({
       if (postPayment?.needsChoices && onApplyPostPaymentChoices) {
         setPostPayShip(true);
         setPostPayProgram(true);
+        setPostPayError("");
         setPostPayState(postPayment);
       }
     });
@@ -346,6 +349,7 @@ export default function OrdersTable({
   const handleConfirmPostPay = async () => {
     if (!postPayState || !onApplyPostPaymentChoices) return;
     setIsSavingPostPay(true);
+    setPostPayError("");
     try {
       const result = await onApplyPostPaymentChoices(postPayState.recordId, {
         ship: postPayState.canShip && !postPayState.shipped && postPayShip,
@@ -355,8 +359,8 @@ export default function OrdersTable({
       else if (result?.link === "no_phone") toast.error("אין מספר טלפון — הקישור לא נשלח");
       else toast.success("הבחירות נשמרו");
       setPostPayState(null);
-    } catch {
-      /* ההודעה כבר הוצגה ב-handler */
+    } catch (err) {
+      setPostPayError(err?.message || "השמירה לא הושלמה. אפשר ללחוץ שוב על אישור.");
     } finally {
       setIsSavingPostPay(false);
     }
@@ -1368,58 +1372,59 @@ export default function OrdersTable({
           if (!open && !isSavingPostPay) setPostPayState(null);
         }}
       >
-        <DialogContent dir="rtl" className={`${TOP_DIALOG_CONTENT_CLASSNAME} gap-3 p-4`}>
-          <DialogHeader className="space-y-1 text-right">
+        <DialogContent
+          dir="rtl"
+          className="top-4 left-[50%] flex max-h-[calc(100dvh-2rem)] max-w-md translate-x-[-50%] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:top-6"
+        >
+          <DialogHeader className="shrink-0 space-y-1 border-b border-slate-100 p-4 pr-10 text-right">
             <DialogTitle className="text-right text-base">ההזמנה שולמה במלואה</DialogTitle>
-            <DialogDescription className="text-right text-xs">
-              הזמנה #{postPayState?.orderNumber || ""} — {postPayState?.customerName || ""}
+            <DialogDescription className="text-right text-sm font-medium text-slate-700">
+              {postPayState?.customerName || ""} · הזמנה #{postPayState?.orderNumber || ""}
             </DialogDescription>
           </DialogHeader>
 
-          {postPayState?.canShip && (
-            <div className="space-y-1.5 rounded-lg border border-slate-200 p-3">
-              <p className="text-right text-sm font-medium text-slate-900">
-                האם לשלוח את ההזמנה #{postPayState.orderNumber || ""} ללקוח/ה?
-              </p>
-              {postPayState.shipped ? (
-                <p className="text-right text-xs text-emerald-700">ההזמנה כבר נשלחה — לא תישלח שוב.</p>
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
+            {postPayState?.canShip && (
+              postPayState.shipped ? (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-right text-xs text-emerald-700">ההזמנה כבר נשלחה ולא תישלח שוב.</p>
               ) : (
-                <div className="flex gap-2">
-                  <Button type="button" size="sm" className="h-8 flex-1" variant={postPayShip ? "default" : "outline"} onClick={() => setPostPayShip(true)} disabled={isSavingPostPay}>כן</Button>
-                  <Button type="button" size="sm" className="h-8 flex-1" variant={!postPayShip ? "default" : "outline"} onClick={() => setPostPayShip(false)} disabled={isSavingPostPay}>לא</Button>
-                </div>
-              )}
-            </div>
-          )}
+                <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3">
+                  <Checkbox checked={postPayShip} onCheckedChange={(v) => setPostPayShip(v === true)} disabled={isSavingPostPay} className="h-5 w-5" />
+                  <span className="text-right text-sm font-medium text-slate-900">לשלוח את ההזמנה ללקוח/ה</span>
+                </label>
+              )
+            )}
 
-          {postPayState?.canConnect && (
-            <div className="space-y-1.5 rounded-lg border border-slate-200 p-3">
-              <p className="text-right text-sm font-medium text-slate-900">האם לחבר את הלקוח/ה לתוכנית?</p>
-              {postPayState.connected ? (
-                <p className="text-right text-xs text-emerald-700">הלקוח/ה כבר מחובר/ת לתוכנית — לא יחובר/ת שוב.</p>
+            {postPayState?.canConnect && (
+              postPayState.connected ? (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-right text-xs text-emerald-700">הלקוח/ה כבר מחובר/ת לתוכנית ולא יחובר/ת שוב.</p>
               ) : (
-                <>
-                  <div className="flex gap-2">
-                    <Button type="button" size="sm" className="h-8 flex-1" variant={postPayProgram ? "default" : "outline"} onClick={() => setPostPayProgram(true)} disabled={isSavingPostPay}>כן</Button>
-                    <Button type="button" size="sm" className="h-8 flex-1" variant={!postPayProgram ? "default" : "outline"} onClick={() => setPostPayProgram(false)} disabled={isSavingPostPay}>לא</Button>
-                  </div>
-                  {!postPayState.hasAccount && (
-                    <p className="text-right text-[11px] leading-snug text-amber-800">אין ללקוח/ה חשבון — יופק וישלח אליה קישור הרשמה בוואטסאפ.</p>
+                <div className="space-y-1">
+                  <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3">
+                    <Checkbox checked={postPayProgram} onCheckedChange={(v) => setPostPayProgram(v === true)} disabled={isSavingPostPay} className="h-5 w-5" />
+                    <span className="text-right text-sm font-medium text-slate-900">לחבר את הלקוח/ה לתוכנית</span>
+                  </label>
+                  {!postPayState.hasAccount && postPayProgram && (
+                    <p className="text-right text-[11px] leading-snug text-amber-800">אין ללקוח/ה חשבון. יישלח אליה קישור הרשמה בוואטסאפ.</p>
                   )}
-                </>
-              )}
-            </div>
-          )}
+                </div>
+              )
+            )}
 
-          <p className="text-right text-[11px] leading-snug text-slate-500">
-            לאחר האישור יישלח ללקוח/ה קישור בוואטסאפ להשלמת פרטים (פעם אחת). השליחה והחיבור יתבצעו אוטומטית כשתשלים/י אותם.
-          </p>
+            <p className="text-right text-[11px] leading-snug text-slate-500">
+              {(postPayState?.canShip && !postPayState.shipped && postPayShip) || (postPayState?.canConnect && !postPayState.connected && postPayProgram)
+                ? "לאחר האישור יישלח ללקוח/ה קישור בוואטסאפ להשלמת פרטים. השליחה והחיבור יתבצעו אוטומטית כשתשלים/י אותם."
+                : "לא נבחר דבר: לא יישלח קישור ולא יתבצעו שליחה או חיבור."}
+            </p>
 
-          <DialogFooter className="flex-row gap-2 sm:space-x-0">
-            <Button type="button" className="h-9 flex-1 bg-slate-900 text-white hover:bg-slate-800" onClick={handleConfirmPostPay} disabled={isSavingPostPay}>
+            {postPayError && <p className="text-right text-xs font-medium text-red-600">{postPayError}</p>}
+          </div>
+
+          <DialogFooter className="shrink-0 flex-row gap-2 border-t border-slate-100 p-4 sm:space-x-0">
+            <Button type="button" className="h-10 flex-1 bg-slate-900 text-white hover:bg-slate-800" onClick={handleConfirmPostPay} disabled={isSavingPostPay}>
               {isSavingPostPay ? "שומר..." : "אישור"}
             </Button>
-            <Button type="button" variant="outline" className="h-9 flex-1" onClick={() => setPostPayState(null)} disabled={isSavingPostPay}>
+            <Button type="button" variant="outline" className="h-10 flex-1" onClick={() => setPostPayState(null)} disabled={isSavingPostPay}>
               לא עכשיו
             </Button>
           </DialogFooter>
