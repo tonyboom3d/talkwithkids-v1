@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ShoppingBag, Search, X, Plus, Minus, Package, ChevronDown, PackagePlus, Sparkles } from "lucide-react";
+import { filterAndRankProducts } from "@/utils/productSearch";
 import { LoadingSpinner } from "./LoadingSkeleton";
 import { DEMO_PRODUCTS } from "./DemoDataProvider";
 import { usePostMessage } from "@/hooks/usePostMessage";
@@ -68,9 +69,7 @@ export default function ProductSelector({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const filteredProducts = products.filter(p =>
-    p.name.includes(searchQuery)
-  );
+  const filteredProducts = filterAndRankProducts(products, searchQuery);
 
   const addProduct = (product) => {
     if (hasCustomSelected) return; // לא ניתן לשלב מוצר קטלוג עם מוצר אחר

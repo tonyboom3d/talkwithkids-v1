@@ -12,6 +12,7 @@ import EmployeeFilterField from "../components/dashboard/EmployeeFilterField";
 import { useAuth } from "@/lib/IframeAuthContext";
 import { usePostMessage } from "@/hooks/usePostMessage";
 import { toast } from "sonner";
+import { copyTextSync } from "@/utils/clipboard";
 import {
   isPaidDisplayStatus,
   normalizeOrder,
@@ -264,6 +265,11 @@ export default function MySales() {
   const handleCopyToClipboard = async (text) => {
     if (!text) {
       toast.error("אין תוכן להעתקה");
+      return;
+    }
+
+    if (copyTextSync(text)) {
+      toast.success(isDemo ? "(מצב דמו) התוכן הועתק" : "הקישור הועתק");
       return;
     }
 

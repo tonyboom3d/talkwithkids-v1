@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { copyTextSync } from "@/utils/clipboard";
 import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -254,7 +255,7 @@ export default function OrderDetailPanel({ order, onClose, onAddNote, onCancelLi
                       variant="ghost"
                       size="sm"
                       className="text-xs text-blue-600 hover:text-blue-700 h-7 shrink-0 gap-1"
-                      onClick={() => { navigator.clipboard.writeText(checkoutLink); toast.success("הקישור הועתק"); }}
+                      onClick={() => { if (copyTextSync(checkoutLink)) toast.success("הקישור הועתק"); else navigator.clipboard?.writeText(checkoutLink).then(() => toast.success("הקישור הועתק")).catch(() => toast.error("שגיאה בהעתקת הקישור")); }}
                     >
                       <Copy className="w-3 h-3" />
                       העתק

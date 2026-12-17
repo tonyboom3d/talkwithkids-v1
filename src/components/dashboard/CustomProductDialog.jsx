@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PackagePlus } from "lucide-react";
+import { useScrollToTopOnOpen } from "@/hooks/useScrollToTopOnOpen";
 
 const EMPTY_STATE = {
   name: "",
@@ -28,6 +29,7 @@ const EMPTY_STATE = {
 export default function CustomProductDialog({ open, onClose, onConfirm }) {
   const [form, setForm] = useState({ ...EMPTY_STATE });
   const [error, setError] = useState("");
+  useScrollToTopOnOpen(open);
 
   const resetForm = () => {
     setForm({ ...EMPTY_STATE });
@@ -82,7 +84,7 @@ export default function CustomProductDialog({ open, onClose, onConfirm }) {
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent
         dir="rtl"
-        className="top-2 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md translate-y-0 flex-col gap-2 overflow-hidden p-3 sm:top-[50%] sm:max-h-[min(88dvh,560px)] sm:translate-y-[-50%] sm:gap-3 sm:p-4"
+        className="top-14 flex max-h-[calc(100dvh-4rem)] w-[calc(100%-1rem)] max-w-md translate-y-0 flex-col gap-2 overflow-hidden p-3 sm:top-16 sm:max-h-[min(88dvh,560px)] sm:gap-3 sm:p-4"
       >
         <DialogHeader className="shrink-0 space-y-0.5 pr-6 text-right">
           <DialogTitle className="flex items-center gap-1.5 text-right text-base">
@@ -112,7 +114,7 @@ export default function CustomProductDialog({ open, onClose, onConfirm }) {
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label className="block text-right text-xs font-medium text-slate-700">
-                מחיר המוצר
+                מחיר לפני הנחה
                 <span className="mr-0.5 text-red-400">*</span>
               </Label>
               <div className="relative">

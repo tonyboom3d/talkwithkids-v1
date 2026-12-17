@@ -30,6 +30,7 @@ import DateRangePicker from "../components/dashboard/DateRangePicker";
 import { useAuth } from "@/lib/IframeAuthContext";
 import { usePostMessage, usePostMessageListener } from "@/hooks/usePostMessage";
 import { useScrollToTopOnOpen } from "@/hooks/useScrollToTopOnOpen";
+import { copyTextSync } from "@/utils/clipboard";
 import { buildPublicOrderUrl, filterOrdersByDateRange } from "@/utils/dashboardOrders";
 import { isValidIsraeliPhone, normalizeIsraeliPhone } from "@/utils/phoneUtils";
 import { useCreatorFilter } from "@/hooks/useCreatorFilter";
@@ -1061,6 +1062,10 @@ export default function Dashboard() {
   const handleCopyToClipboard = async (text) => {
     if (!text) {
       toast.error("אין תוכן להעתקה");
+      return;
+    }
+    if (copyTextSync(text)) {
+      toast.success(isDemo ? "(מצב דמו) התוכן הועתק" : "הקישור הועתק");
       return;
     }
     if (isDemo) {

@@ -72,7 +72,7 @@ import FulfillmentStatusIcon from "./FulfillmentStatusIcon";
 
 const PAGE_SIZE = 8;
 const TOP_DIALOG_CONTENT_CLASSNAME =
-  "max-w-md top-4 left-[50%] max-h-[min(90vh,calc(100dvh-1rem))] translate-x-[-50%] translate-y-0 overflow-y-auto sm:top-6";
+  "max-w-md top-14 left-[50%] max-h-[min(90vh,calc(100dvh-4rem))] translate-x-[-50%] translate-y-0 overflow-y-auto sm:top-16";
 
 function timelineDotClass(action) {
   switch (action) {
@@ -532,6 +532,13 @@ export default function OrdersTable({
 
   const renderAmountCell = (amounts) => {
     if (!amounts) return <span className="text-xs text-slate-400 whitespace-nowrap">—</span>;
+    if (amounts.paid > 0.009 && amounts.remaining <= 0.009) {
+      return (
+        <div className="text-sm font-bold text-emerald-700 tabular-nums">
+          ₪{amounts.paid.toLocaleString("he-IL")}
+        </div>
+      );
+    }
     const paidClass = amounts.paid > 0.009 ? "font-semibold text-emerald-700" : "text-slate-400";
     return (
       <div className="leading-tight">
@@ -620,8 +627,10 @@ export default function OrdersTable({
 
       {isLoading ? (
         <TableSkeleton rows={5} />
-      ) : isSearchingOrders ? (
-        <LoadingSpinner text="מחפש בכל ההזמנות, כולל ישנות..." />
+      ) : isSearchingOrders && filtered.length === 0 ? (
+        <div className="min-h-[60vh]">
+          <LoadingSpinner text="מחפש בכל ההזמנות, כולל ישנות..." />
+        </div>
       ) : filtered.length === 0 ? (
         <div className="p-12 text-center">
           <CreditCard className="w-10 h-10 mx-auto mb-3 text-slate-200" />
@@ -1292,22 +1301,20 @@ export default function OrdersTable({
           }
         }}
       >
-        <DialogContent dir="rtl" className={`${TOP_DIALOG_CONTENT_CLASSNAME} gap-2 p-4`}>
-          <DialogHeader className="space-y-1 text-right">
-            <DialogTitle className="text-right text-base">השלמת תשלום</DialogTitle>
-            <DialogDescription className="text-right text-xs">
-              הזמנה #{partialPayOrder?.orderNumber || ""} — {partialPayOrder?.customerName || ""}
+        <DialogContent dir="rtl" className={`${TOP_DIALOG_CONTENT_CLASSNAME} gap-1.5 p-3`}>
+          <DialogHeader className="space-y-0 pr-6 text-right">
+            <div className="flex items-center justify-between gap-2">
+              <DialogTitle className="text-right text-sm">השלמת תשלום</DialogTitle>
+              <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-900">
+                יתרה ₪{partialPayOrder ? resolveRemainingBalance(partialPayOrder).toLocaleString("he-IL") : 0}
+              </span>
+            </div>
+            <DialogDescription className="truncate text-right text-xs font-medium text-slate-700">
+              {partialPayOrder?.customerName || ""} · #{partialPayOrder?.orderNumber || ""}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-              <span className="text-xs font-medium text-amber-800">יתרה לתשלום</span>
-              <span className="text-base font-bold text-amber-900">
-                ₪{partialPayOrder ? resolveRemainingBalance(partialPayOrder).toLocaleString("he-IL") : 0}
-              </span>
-            </div>
-
+          <div className="space-y-1.5">
             {partialPayOrder?.displayStatus === "awaiting_deposit" && (
               <p className="text-right text-[11px] leading-snug text-amber-800">
                 יתרת מקדמה ₪{resolveCompletePaymentDefault(partialPayOrder).toLocaleString("he-IL")}. השלמת המקדמה שולחת ללקוח/ה קישור להשלמת פרטים.
@@ -1316,7 +1323,7 @@ export default function OrdersTable({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-right text-xs font-medium text-slate-700">סכום ששולם</label>
+                <label className="mb-0.5 block text-right text-[11px] font-medium text-slate-700">סכום ששולם</label>
                 <Input
                   type="number"
                   min="0"
@@ -1325,17 +1332,17 @@ export default function OrdersTable({
                   value={partialPayAmount}
                   onChange={(e) => { setPartialPayAmount(e.target.value); setPartialPayError(""); }}
                   disabled={busyAction.type === "partialPay"}
-                  className="h-9 text-right"
+                  className="h-8 text-right"
                   placeholder="₪"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-right text-xs font-medium text-slate-700">אופן תשלום</label>
+                <label className="mb-0.5 block text-right text-[11px] font-medium text-slate-700">אופן תשלום</label>
                 <select
                   value={partialPayMethod}
                   onChange={(e) => { setPartialPayMethod(e.target.value); setPartialPayError(""); }}
                   disabled={busyAction.type === "partialPay"}
-                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-sm text-slate-800"
+                  className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-sm text-slate-800"
                 >
                   <option value="">בחירה</option>
                   {PAYMENT_METHOD_OPTIONS.map((method) => (
@@ -1345,19 +1352,15 @@ export default function OrdersTable({
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-right text-xs font-medium text-slate-700">הערות</label>
-              <Textarea
-                value={partialPayNotes}
-                onChange={(e) => setPartialPayNotes(e.target.value)}
-                disabled={busyAction.type === "partialPay"}
-                rows={1}
-                className="min-h-9 text-right"
-                placeholder="אופציונלי"
-              />
-            </div>
+            <Input
+              value={partialPayNotes}
+              onChange={(e) => setPartialPayNotes(e.target.value)}
+              disabled={busyAction.type === "partialPay"}
+              className="h-8 text-right"
+              placeholder="הערות (אופציונלי)"
+            />
 
-            {partialPayError && (
+{partialPayError && (
               <p className="text-right text-xs text-red-600">{partialPayError}</p>
             )}
           </div>
@@ -1365,7 +1368,7 @@ export default function OrdersTable({
           <DialogFooter className="flex-row gap-2 sm:space-x-0">
             <Button
               type="button"
-              className="h-9 flex-1 bg-slate-900 text-white hover:bg-slate-800"
+              className="h-8 flex-1 bg-slate-900 text-white hover:bg-slate-800"
               onClick={handleConfirmPartialPay}
               disabled={busyAction.type === "partialPay"}
             >
@@ -1374,7 +1377,7 @@ export default function OrdersTable({
             <Button
               type="button"
               variant="outline"
-              className="h-9 flex-1"
+              className="h-8 flex-1"
               onClick={() => { setPartialPayOrder(null); setPartialPayError(""); }}
               disabled={busyAction.type === "partialPay"}
             >

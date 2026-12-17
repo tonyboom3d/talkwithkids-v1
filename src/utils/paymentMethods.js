@@ -7,6 +7,7 @@ export const PAYMENT_METHOD_OPTIONS = ["ביט", "פייבוקס", STANDING_ORDE
 export const SKIP_AUTO_INVOICE_PAYMENT_METHODS = new Set([
   CARDCOM_PHONE_PAYMENT_METHOD,
   STANDING_ORDER_PAYMENT_METHOD,
+  "מזומן",
 ]);
 
 export function shouldSkipInvoiceForPaymentMethod(paymentMethod) {

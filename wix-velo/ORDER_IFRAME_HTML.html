@@ -1138,6 +1138,7 @@
   "pricePaid": "שולם בפועל",
   "priceRemaining": "נותר לתשלום",
   "priceLater": "יתרה להמשך",
+  "priceDepositNow": "מקדמה לתשלום עכשיו",
   "statusFallback": "ממתין לתשלום",
   "scenes": {
     "unpaid": {
@@ -1148,13 +1149,13 @@
     },
     "zero": {
       "subtitle": "כל שנשאר לך לעשות זה לעבור על הפרטים ולהשלים את התהליך",
-      "status": "",
+      "status": "ממתין להשלמת פרטים",
       "button": "להשלמת הפרטים >>",
       "redirectText": "עוד רגע תועברי לעמוד התשלום המאובטח."
     },
     "autoPaid": {
       "subtitle": "כל שנשאר לך לעשות זה לעבור על הפרטים ולהשלים את התהליך",
-      "status": "ממתין לתשלום",
+      "status": "ממתין להשלמת פרטים",
       "button": "להשלמת הפרטים >>",
       "redirectText": ""
     },
@@ -1389,6 +1390,15 @@
           return;
         }
         setRemainingPriceLabel(PAGE_COPY.priceRemaining);
+        if (order.status === "awaiting_deposit") {
+          heroPriceRow.style.display = "block";
+          heroPriceCouponWrap.style.display = "none";
+          heroPriceThreeWrap.style.display = "none";
+          heroPriceSingleWrap.style.display = "flex";
+          heroPriceSingleLabel.textContent = PAGE_COPY.priceDepositNow;
+          heroPriceSingle.textContent = formatPrice(order.payPrice != null ? order.payPrice : order.totalPrice);
+          return;
+        }
         var pay = order.payPrice != null ? order.payPrice : order.totalPrice;
         var orig = order.originalPrice != null ? order.originalPrice : order.totalPrice;
         var actualPaid = Number(order.actualPaidAmount) || 0;

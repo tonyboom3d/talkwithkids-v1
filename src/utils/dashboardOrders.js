@@ -51,17 +51,9 @@ export function resolveRowTone(order) {
   const status = order?.displayStatus;
   if (status === "paid" || status === "paid_completed") return "default";
 
-  const dueDate = order?.balanceDueDate;
-  const remaining = Number(order?.remainingPaymentAmount ?? 0);
-  if (dueDate && remaining > 0) {
-    const due = new Date(dueDate);
-    if (!isNaN(due.getTime()) && due.getTime() <= Date.now()) {
-      return "red";
-    }
-  }
-
-  if (status === "awaiting_deposit") return "yellow";
-  if (status === "paid_partial" || status === "deposit_paid") return "orange";
+  if (status === "paid_partial" || status === "deposit_paid") return "yellow";
+  if (status === "awaiting_deposit" && order?.couponDetails?.source === "deposit_prepaid") return "yellow";
+  if (status === "awaiting_deposit" || status === "unpaid") return "orange";
   return "default";
 }
 
@@ -227,6 +219,8 @@ export function resolveOrderAmounts(order) {
   if (status === "paid_partial") paid = Number(order.partialPaidAmount) || 0;
   else if (fullyPaid) {
     paid = Number(order.collectedAmount) > 0 ? Number(order.collectedAmount) : price;
+  } else if (status === "awaiting_deposit" && coupon?.source === "deposit_prepaid") {
+    paid = Number(order.depositPaidAmount) || Number(order.depositAmount) || Number(coupon?.depositAmount) || 0;
   } else if (status === "awaiting_deposit" || status === "deposit_paid") paid = Number(order.depositPaidAmount) || 0;
   else if (isAuto) paid = Number(order.partialPaidAmount) || Number(coupon?.actualPaidAmount) || 0;
   if (combinedPrepaid) paid = price;
