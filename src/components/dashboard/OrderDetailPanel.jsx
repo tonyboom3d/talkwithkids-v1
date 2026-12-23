@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { copyTextSync } from "@/utils/clipboard";
+import { copyText } from "@/utils/clipboard";
 import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ function TimelineItem({ event, isLast }) {
   );
 }
 
-export default function OrderDetailPanel({ order, onClose, onAddNote, onCancelLink }) {
+export default function OrderDetailPanel({ order, onClose, onAddNote, onCancelLink, onCopyToClipboard }) {
   const [newNote, setNewNote] = useState("");
   const [isAddingNote, setIsAddingNote] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -255,7 +255,16 @@ export default function OrderDetailPanel({ order, onClose, onAddNote, onCancelLi
                       variant="ghost"
                       size="sm"
                       className="text-xs text-blue-600 hover:text-blue-700 h-7 shrink-0 gap-1"
-                      onClick={() => { if (copyTextSync(checkoutLink)) toast.success("הקישור הועתק"); else navigator.clipboard?.writeText(checkoutLink).then(() => toast.success("הקישור הועתק")).catch(() => toast.error("שגיאה בהעתקת הקישור")); }}
+                      onClick={() => {
+                        if (onCopyToClipboard) {
+                          onCopyToClipboard(checkoutLink);
+                          return;
+                        }
+                        copyText(checkoutLink).then((copied) => {
+                          if (copied) toast.success("הקישור הועתק");
+                          else toast.error("שגיאה בהעתקת הקישור");
+                        });
+                      }}
                     >
                       <Copy className="w-3 h-3" />
                       העתק

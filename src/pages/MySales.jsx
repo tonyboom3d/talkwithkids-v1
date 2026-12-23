@@ -12,7 +12,7 @@ import EmployeeFilterField from "../components/dashboard/EmployeeFilterField";
 import { useAuth } from "@/lib/IframeAuthContext";
 import { usePostMessage } from "@/hooks/usePostMessage";
 import { toast } from "sonner";
-import { copyTextSync } from "@/utils/clipboard";
+import { copyText } from "@/utils/clipboard";
 import {
   isPaidDisplayStatus,
   normalizeOrder,
@@ -268,20 +268,16 @@ export default function MySales() {
       return;
     }
 
-    if (copyTextSync(text)) {
-      toast.success(isDemo ? "(מצב דמו) התוכן הועתק" : "הקישור הועתק");
-      return;
-    }
-
-    if (isDemo) {
-      await navigator.clipboard.writeText(text);
-      toast.success("(מצב דמו) התוכן הועתק");
-      return;
-    }
-
     try {
-      await request("COPY_TO_CLIPBOARD", { text });
-      toast.success("הקישור הועתק");
+      const copied = await copyText(
+        text,
+        isDemo ? null : (value) => request("COPY_TO_CLIPBOARD", { text: value })
+      );
+      if (copied) {
+        toast.success(isDemo ? "(מצב דמו) התוכן הועתק" : "הקישור הועתק");
+        return;
+      }
+      toast.error("שגיאה בהעתקת הקישור");
     } catch (err) {
       toast.error(err.message || "שגיאה בהעתקת התוכן");
     }
