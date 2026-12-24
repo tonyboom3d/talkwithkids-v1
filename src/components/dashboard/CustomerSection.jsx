@@ -142,8 +142,6 @@ export default function CustomerSection({
               className="h-10 w-full text-sm border-slate-200 focus:border-slate-400 text-right"
               dir="rtl"
             />
-          </div>
-          <div className="w-full min-w-0 space-y-1.5 md:col-start-3">
             <label
               dir="rtl"
               className="flex w-full cursor-pointer items-center justify-start gap-2 text-xs text-slate-600"
@@ -159,18 +157,13 @@ export default function CustomerSection({
               />
             </label>
             {customerData.useInvoiceName && (
-              <>
-                <Label className="text-xs text-slate-500 block text-right">
-                  שם לחשבונית<span className="text-red-400 mr-0.5">*</span>
-                </Label>
-                <Input
-                  value={customerData.invoiceName || ""}
-                  onChange={e => setCustomerData(prev => ({ ...prev, invoiceName: e.target.value }))}
-                  placeholder="השם שיופיע בחשבונית"
-                  className="h-10 w-full text-sm border-slate-200 focus:border-slate-400 text-right"
-                  dir="rtl"
-                />
-              </>
+              <Input
+                value={customerData.invoiceName || ""}
+                onChange={e => setCustomerData(prev => ({ ...prev, invoiceName: e.target.value }))}
+                placeholder="שם לחשבונית *"
+                className="h-10 w-full text-sm border-slate-200 focus:border-slate-400 text-right"
+                dir="rtl"
+              />
             )}
           </div>
         </div>
