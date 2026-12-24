@@ -143,6 +143,16 @@ export default function CustomerSection({
               dir="rtl"
             />
           </div>
+          <div className="w-full min-w-0 space-y-1.5 md:col-start-3">
+            <Label className="text-xs text-slate-500 block text-right">שם לחשבונית</Label>
+            <Input
+              value={customerData.invoiceName || ""}
+              onChange={e => setCustomerData(prev => ({ ...prev, invoiceName: e.target.value }))}
+              placeholder="ריק = שם הלקוח"
+              className="h-10 w-full text-sm border-slate-200 focus:border-slate-400 text-right"
+              dir="rtl"
+            />
+          </div>
         </div>
       </div>
     </motion.div>

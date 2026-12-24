@@ -726,6 +726,7 @@ export default function Dashboard() {
           lastName: nameParts.lastName,
           phone: phoneTrim,
           contactId: null,
+          invoiceName: (customerData.invoiceName || "").trim(),
         },
         products: selectedProducts.map(p => {
           const unitPrice = Number.isFinite(Number(p.price)) ? Number(p.price) : 0;
@@ -828,7 +829,7 @@ export default function Dashboard() {
   };
 
   const resetForm = () => {
-    setCustomerData({ firstName: "", lastName: "", phone: "" });
+    setCustomerData({ firstName: "", lastName: "", phone: "", invoiceName: "" });
     setAllowNonIsraeliPhone(false);
     setSelectedProducts([]);
     setPaymentStatus("unpaid");
