@@ -143,7 +143,7 @@ export default function Dashboard() {
 
   const isDemo = !user;
 
-  const [customerData, setCustomerData] = useState({ firstName: "", lastName: "", phone: "" });
+  const [customerData, setCustomerData] = useState({ firstName: "", lastName: "", phone: "", invoiceName: "", useInvoiceName: false });
   const [allowNonIsraeliPhone, setAllowNonIsraeliPhone] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [paymentStatus, setPaymentStatus] = useState("unpaid");
@@ -572,6 +572,10 @@ export default function Dashboard() {
       showError("יש למלא שם");
       return;
     }
+    if (customerData.useInvoiceName && !(customerData.invoiceName || "").trim()) {
+      showError("יש למלא שם לחשבונית");
+      return;
+    }
     const phoneTrim = allowNonIsraeliPhone
       ? String(customerData.phone || "").trim()
       : normalizeIsraeliPhone(customerData.phone);
@@ -726,7 +730,7 @@ export default function Dashboard() {
           lastName: nameParts.lastName,
           phone: phoneTrim,
           contactId: null,
-          invoiceName: (customerData.invoiceName || "").trim(),
+          invoiceName: customerData.useInvoiceName ? (customerData.invoiceName || "").trim() : "",
         },
         products: selectedProducts.map(p => {
           const unitPrice = Number.isFinite(Number(p.price)) ? Number(p.price) : 0;
@@ -829,7 +833,7 @@ export default function Dashboard() {
   };
 
   const resetForm = () => {
-    setCustomerData({ firstName: "", lastName: "", phone: "", invoiceName: "" });
+    setCustomerData({ firstName: "", lastName: "", phone: "", invoiceName: "", useInvoiceName: false });
     setAllowNonIsraeliPhone(false);
     setSelectedProducts([]);
     setPaymentStatus("unpaid");

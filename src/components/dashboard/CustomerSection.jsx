@@ -144,14 +144,34 @@ export default function CustomerSection({
             />
           </div>
           <div className="w-full min-w-0 space-y-1.5 md:col-start-3">
-            <Label className="text-xs text-slate-500 block text-right">שם לחשבונית</Label>
-            <Input
-              value={customerData.invoiceName || ""}
-              onChange={e => setCustomerData(prev => ({ ...prev, invoiceName: e.target.value }))}
-              placeholder="ריק = שם הלקוח"
-              className="h-10 w-full text-sm border-slate-200 focus:border-slate-400 text-right"
+            <label
               dir="rtl"
-            />
+              className="flex w-full cursor-pointer items-center justify-start gap-2 text-xs text-slate-600"
+            >
+              <span className="text-right">שם לחשבונית</span>
+              <Checkbox
+                checked={!!customerData.useInvoiceName}
+                onCheckedChange={(checked) => setCustomerData(prev => ({
+                  ...prev,
+                  useInvoiceName: !!checked,
+                  invoiceName: checked ? prev.invoiceName : "",
+                }))}
+              />
+            </label>
+            {customerData.useInvoiceName && (
+              <>
+                <Label className="text-xs text-slate-500 block text-right">
+                  שם לחשבונית<span className="text-red-400 mr-0.5">*</span>
+                </Label>
+                <Input
+                  value={customerData.invoiceName || ""}
+                  onChange={e => setCustomerData(prev => ({ ...prev, invoiceName: e.target.value }))}
+                  placeholder="השם שיופיע בחשבונית"
+                  className="h-10 w-full text-sm border-slate-200 focus:border-slate-400 text-right"
+                  dir="rtl"
+                />
+              </>
+            )}
           </div>
         </div>
       </div>
