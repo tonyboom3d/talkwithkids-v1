@@ -174,6 +174,8 @@ export default function Dashboard() {
   const [selectedStoreCoupon, setSelectedStoreCoupon] = useState(null);
   const [couponValue, setCouponValue] = useState("");
   const [validationError, setValidationError] = useState("");
+  const [createdNotice, setCreatedNotice] = useState("");
+  const createdNoticeTimerRef = useRef(null);
   const [createdOrderState, setCreatedOrderState] = useState(null);
   const [isConfirmingSend, setIsConfirmingSend] = useState(false);
   const [dateRange, setDateRange] = useState({ from: null, to: null });
@@ -562,8 +564,15 @@ export default function Dashboard() {
   });
 
   const showError = (msg) => {
+    setCreatedNotice("");
     setValidationError(msg);
     setTimeout(() => setValidationError(""), 3700);
+  };
+
+  const showCreatedNotice = () => {
+    clearTimeout(createdNoticeTimerRef.current);
+    setCreatedNotice("ההזמנה נוצרה בהצלחה");
+    createdNoticeTimerRef.current = setTimeout(() => setCreatedNotice(""), 5000);
   };
 
   const handleSubmit = async () => {
@@ -684,20 +693,40 @@ export default function Dashboard() {
       }
     }
 
+    setCreatedNotice("");
     setIsSubmitting(true);
+
+    // מודול 1: "שולמה חלקית" + סימון קורס/ערכה — הסכום ששולם מחוץ למערכת הופך למקדמה,
+    // והקישור הראשון נשלח ב-0 ₪ (ראו backend/dashboardApi.jsw — requestedDeposit.prepaid).
+    const isFuturePartial = (
+      paymentStatus === "paid_partial" &&
+      isDepositModuleVisible &&
+      isDueDateTodayOrFuture(balanceDueDate) &&
+      !isDueDateToday(balanceDueDate)
+    );
+    const prepaidDepositChecked = (
+      isFuturePartial &&
+      ((deliveryInfo.hasPlan && unlockProgram) || (deliveryInfo.hasShipping && shipAfterDeposit))
+    );
+    // היתרה נשלחת ללקוח בתאריך היעד
+    const skipSendPopup = isFuturePartial && total > 0 && !prepaidDepositChecked;
 
     if (isDemo) {
       setTimeout(() => {
         resetForm();
         const demoRecordId = `demo-${Date.now()}`;
         const demoDynamicId = demoRecordId.replace(/\W/g, "").slice(0, 16) || "demodynamicdemo";
-        setCreatedOrderState({
-          recordId: demoRecordId,
-          orderNumber: "",
-          orderUrl: buildPublicOrderUrl(demoDynamicId),
-          isDemo: true,
-          zeroLink: zeroCustomerLink,
-        });
+        if (skipSendPopup) {
+          showCreatedNotice();
+        } else {
+          setCreatedOrderState({
+            recordId: demoRecordId,
+            orderNumber: "",
+            orderUrl: buildPublicOrderUrl(demoDynamicId),
+            isDemo: true,
+            zeroLink: zeroCustomerLink,
+          });
+        }
         setIsSubmitting(false);
       }, 1500);
       return;
@@ -714,14 +743,6 @@ export default function Dashboard() {
         }
       }
 
-      // מודול 1: "שולמה חלקית" + סימון קורס/ערכה — הסכום ששולם מחוץ למערכת הופך למקדמה,
-      // והקישור הראשון נשלח ב-0 ₪ (ראו backend/dashboardApi.jsw — requestedDeposit.prepaid).
-      const prepaidDepositChecked = (
-        paymentStatus === "paid_partial" &&
-        isDepositModuleVisible &&
-        !isDueDateToday(balanceDueDate) &&
-        ((deliveryInfo.hasPlan && unlockProgram) || (deliveryInfo.hasShipping && shipAfterDeposit))
-      );
       const effectivePaymentStatus = prepaidDepositChecked ? "awaiting_deposit" : paymentStatus;
 
       const result = await request('CREATE_ORDER', {
@@ -809,7 +830,7 @@ export default function Dashboard() {
         !SKIP_AUTO_INVOICE_PAYMENT_METHODS.has(partialInvoiceMethod)
       );
       resetForm();
-      setCreatedOrderState(nextCreatedOrderState);
+      if (!skipSendPopup) setCreatedOrderState(nextCreatedOrderState);
       if (shouldAutoGeneratePartialInvoice) {
         try {
           await request("GENERATE_PARTIAL_INVOICE", {
@@ -823,6 +844,7 @@ export default function Dashboard() {
           toast.error(invoiceErr.message || "שגיאה בהפקת חשבונית");
         }
       }
+      if (skipSendPopup) showCreatedNotice();
       loadOrders();
     } catch (err) {
       console.error('[UI] Create order failed:', err);
@@ -1775,6 +1797,19 @@ export default function Dashboard() {
                   className="text-sm text-red-500 text-center font-medium"
                 >
                   {validationError}
+                </motion.p>
+              )}
+            </AnimatePresence>
+            <AnimatePresence>
+              {createdNotice && (
+                <motion.p
+                  role="status"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="text-sm text-emerald-600 text-center font-medium"
+                >
+                  {createdNotice}
                 </motion.p>
               )}
             </AnimatePresence>
